@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "description": "Pinned upstream open-source Agent Skills. Review diffs before adopting — never blind auto-overwrite.",
+  "localSkills": [
+    "pr-reviewer",
+    "daily-autopilot",
+    "ui-qa"
+  ],
+  "upstreams": [
+    {
+      "id": "poteto-adversarial-review",
+      "repo": "poteto/noodle",
+      "path": ".agents/skills/adversarial-review/SKILL.md",
+      "pinnedSha": "00ad13458e5aeed004396835d0844b620396d86c",
+      "purpose": "Fresh-context 3-lens adversarial reviewer (Skeptic / Architect / Minimalist)"
+    },
+    {
+      "id": "dementev-adversarial-review",
+      "repo": "dementev-dev/adversarial-review",
+      "path": "SKILL.md",
+      "pinnedSha": "1237e168c3b3993680c4d5c8beab35bec9afeef8",
+      "purpose": "Iterative fix-and-resubmit review loop with verbatim findings"
+    },
+    {
+      "id": "kenchris-pre-pr-review",
+      "repo": "kenchris/review-loop",
+      "path": "skills/pre-pr-review/SKILL.md",
+      "pinnedSha": "0e60abf9fbce57e0f9b800935644d2222989d805",
+      "purpose": "Mechanical diff sweep & severity gating"
+    },
+    {
+      "id": "superpowers-requesting-code-review",
+      "repo": "obra/superpowers",
+      "path": "skills/requesting-code-review/SKILL.md",
+      "pinnedSha": "bb92a77741419a4ab5f06e711a283343f1ada0c3",
+      "purpose": "Evidence-before-claims & spec compliance"
+    },
+    {
+      "id": "superpowers-receiving-code-review",
+      "repo": "obra/superpowers",
+      "path": "skills/receiving-code-review/SKILL.md",
+      "pinnedSha": "3fb75974186ea7fada621d8ab77b3b02169baf57",
+      "purpose": "Round 2+ Rulings Ledger without scope creep"
+    }
+  ]
+}

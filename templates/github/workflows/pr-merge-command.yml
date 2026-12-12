@@ -1,0 +1,61 @@
+name: PR /merge Slash Command (Owner-Only Auto-Merge)
+
+# Replace <OWNER> and <DEPLOY_PROD_WORKFLOW.yml> before placing in .github/workflows/
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: read
+  statuses: read
+  # Required: GITHUB_TOKEN merges suppress automatic `on: push` workflow triggers
+  actions: write
+
+jobs:
+  merge-on-command:
+    if: |
+      github.event.issue.pull_request &&
+      github.actor == '<OWNER>' &&
+      startsWith(github.event.comment.body, '/merge')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify PR branch & CI checks, then squash-merge to main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$COMMENT_BODY" | tr -d '\r' | grep -Eq '^[[:space:]]*/merge([[:space:]]|$)'; then
+            exit 0
+          fi
+
+          PR_JSON=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json state,baseRefName,headRefName,statusCheckRollup)
+          STATE=$(echo "$PR_JSON" | jq -r '.state')
+          BASE=$(echo "$PR_JSON" | jq -r '.baseRefName')
+          HEAD=$(echo "$PR_JSON" | jq -r '.headRefName')
+
+          if [ "$STATE" != "OPEN" ] || [ "$BASE" != "main" ] || [[ "$HEAD" != agent/* ]]; then
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "⚠️ \`/merge\` only applies to open \`agent/* -> main\` PRs."
+            exit 0
+          fi
+
+          FAILED=$(echo "$PR_JSON" | jq -r '[.statusCheckRollup[]? | select(.conclusion == "FAILURE" or .conclusion == "TIMED_OUT" or .conclusion == "CANCELLED" or .state == "FAILURE" or .state == "ERROR") | (.name // .context // "check")] | join(", ")')
+          if [ -n "$FAILED" ]; then
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "❌ Cannot merge PR #${PR_NUMBER} — failing check(s): ${FAILED}."
+            exit 1
+          fi
+
+          PENDING=$(echo "$PR_JSON" | jq -r '[.statusCheckRollup[]? | select((.status != null and .status != "COMPLETED") or .state == "PENDING" or .state == "EXPECTED") | (.name // .context // "check")] | join(", ")')
+          if [ -n "$PENDING" ]; then
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "⏳ Cannot merge PR #${PR_NUMBER} — check(s) still running: ${PENDING}."
+            exit 1
+          fi
+
+          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch
+          gh workflow run <DEPLOY_PROD_WORKFLOW.yml> --repo "${{ github.repository }}" --ref main
+          gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "✅ Squash-merged PR #${PR_NUMBER} to \`main\` via \`/merge\` and triggered Production deploy."
