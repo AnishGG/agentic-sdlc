@@ -2,7 +2,7 @@
 
 > **Ship daily with autonomous AI coding agents — without breaking production, accumulating UI slop, or babysitting PRs.**
 >
-> *Rolling SDLC `v1.2.0` · Distilled from 170+ Issues & PRs in [`AnishGG/stays`](https://github.com/AnishGG/stays) (synced through `2542778`, 2026-12-12) · Companion skill: `agentic-sdlc`*
+> *Rolling SDLC `v1.3.0` · Distilled from 170+ Issues & PRs in [`AnishGG/stays`](https://github.com/AnishGG/stays) (`2542778`) & [`AnishGG/shopify-safe-price-editor`](https://github.com/AnishGG/shopify-safe-price-editor) (`24aa7d3`, 2026-12-31) · Companion skill: `agentic-sdlc`*
 
 ---
 
@@ -42,8 +42,8 @@ flowchart LR
 | **6. Owner `/merge` is the only prod gate** | Review async on Preview URL + deterministic pixel diffs, then comment `/merge`. |
 
 ### Quick Start (Adopt in 2 Minutes)
-- **Bootstrap a new or existing repo:** Install/invoke the **`agentic-sdlc`** skill in **`bootstrap`** mode — it detects your stack, asks 3 tailoring questions, and scaffolds `AGENTS.md`, GitHub labels, the 4 core skills, and `/merge` + preview workflows.
-- **Keep it rolling as you build:** Periodically run **`agentic-sdlc`** in **`evolve`** mode on your active repo — it mines new commits/PRs since `2542778`, filters out app-specific noise, and upgrades your Playbook & skill automatically.
+- **Bootstrap a new or existing repo:** Install/invoke the **`agentic-sdlc`** skill in **`bootstrap`** mode — it detects your stack, asks 3 tailoring questions, and scaffolds `AGENTS.md`, GitHub labels, the 4 core skills, `/merge` + preview workflows, and optional modules (**Cloudflare Workers** or **`$0` Studio Promo Video**).
+- **Keep it rolling as you build:** Periodically run **`agentic-sdlc`** in **`evolve`** mode on your active repo — it mines new commits/PRs since `24aa7d3`, filters out app-specific noise, and upgrades your Playbook & skill automatically.
 
 ---
 
@@ -146,7 +146,21 @@ flowchart LR
 </details>
 
 <details>
-<summary><strong>5. Real War Stories (AnishGG/stays — 170+ Issues & PRs)</strong></summary>
+<summary><strong>5. Optional Module: Automated <code>$0</code> Studio Promo Video Pipeline</strong></summary>
+
+*Full reference & starter templates: [`.agents/skills/agentic-sdlc/references/PROMO_VIDEO_MODULE.md`](.agents/skills/agentic-sdlc/references/PROMO_VIDEO_MODULE.md) and [`templates/promo-video/`](templates/promo-video/).*
+
+- **Voiceover That Doesn't Sound AI (`$0`, Unlimited, Zero API Keys):** Use **Kyutai Pocket TTS `v4.0.2`** (SHA256-verified standalone MIT Rust binary, flow-LM over Mimi continuous latents, preset `alba`) cached in GitHub Actions. Synthesize each scene as **one continuous phrase** (never beat-spliced). Keep Kokoro/Edge/Flite out of launch films (flat AI prosody) and keep Gemini/ElevenLabs/OpenAI/human recordings as optional env overrides.
+- **Pronunciation Hint Table (Input-Only):** Public-domain audiobook TTS corpora can mispronounce modern brand names (e.g., `"Shopify"` → *"Shafafy"*). Normalize brand words strictly in the TTS input helper (`pronunciationHints: { Shopify: "Shop-ify" }`) while keeping exact spelling in `.srt` subtitles and UI captions.
+- **Silky Audio + Visual Opening & Zero Clicks:** Give Scene 0 a `0.38s` voice lead-in + `0.42s` music swell, **suppress the beat-0 kick drum**, start ducking settled (`0.15`), and ALWAYS align audio frames with **`math.ceil(duration_sec * fps)`** (never `round()`, which truncates `25ms` scene-boundary fade-outs into audible clicks).
+- **Warm-Paper Editorial Stage & Zero Draft Chrome:** `#f8f7f4` paper canvas + `#ffffff` hairline windows + `easeInOut` Ken Burns drift + calm-to-alert opener + smooth cross-scene dissolves. Unit-test that **zero draft chrome** ships (no `01 / 06` scene counter, no top progress rail, no `Step N` labels, no `"sample products"`, no duplicate corner logo on the finale, zero dev jargon).
+- **Mandatory Multimodal Audio + Video QA:** Download the CI-rendered `promo-1080p.mp4` and `voiceover.wav` (`gh run download`) and inspect **both via `view_file`** before merging — exit code `0` and PNGs alone miss pronunciation bugs, clicks, and pacing glitches.
+- **Zero-Bloat Permanent GitHub Storage:** Publish PR previews to `ci-screenshots/pr-<N>/` with inline GIF/storyboard PR comments, and permanently publish `main` merges/dispatches to **`ci-screenshots/promo-latest/`** (`templates/github/workflows/promo-video.yml`) — never commit `.mp4` binaries to `main`.
+
+</details>
+
+<details>
+<summary><strong>6. Real War Stories (AnishGG/stays &amp; AnishGG/shopify-safe-price-editor)</strong></summary>
 
 | What Broke / Hurt | Ref | Permanent SDLC Guardrail Invented |
 | :--- | :---: | :--- |
@@ -166,11 +180,15 @@ flowchart LR
 | `/merge` didn't trigger production deploy | `#51` | Explicit `gh workflow run deploy-prod.yml --ref main` after `gh pr merge` |
 | Saved scheduled prompt drifted; 3/4 UI scouts ignored data | Chat Audit | 2-line skill-driven scheduled prompts + balanced scouts + `>=50%` core quality quota |
 | `tsx` wrapped helpers in `page.evaluate` with `__name` | Chat Audit | Inline promises inside `page.evaluate`; typed `globalThis` DOM casts in `scripts/` |
+| Kokoro/Edge TTS sounded robotic; Gemini free tier hit caps | `priceguard#111` | Default to **Kyutai Pocket TTS `v4.0.2`** MIT binary (`alba`, `$0`, unlimited) + whole-scene synthesis + ducked groove |
+| Pocket TTS mispronounced `"Shopify"` as *"Shafafy"* | `priceguard#111` | Input-only `pronunciationHints` (`Shopify` → `Shop-ify`) + mandatory `view_file` audio+video audit on rendered MP4/WAV |
+| `round(duration * fps)` sliced `25ms` fade-outs into clicks | `priceguard#111` | Always align frames with `math.ceil(duration * fps)` + `0.38s` Scene 0 lead-in + beat-0 kick suppression |
+| Draft scene counter (`01/06`), progress bar & duplicate finale logo leaked into video | `priceguard#111` | Unit-test zero draft chrome (`step-counter`, `progress-rail`, `sample products`), hide corner logo on finale, enforce cross-scene math continuity |
 
 </details>
 
 <details>
-<summary><strong>6. Rolling Evolution Protocol & Changelog</strong></summary>
+<summary><strong>7. Rolling Evolution Protocol &amp; Changelog</strong></summary>
 
 Run the `agentic-sdlc` skill in **`evolve`** mode periodically on your active project:
 1. Diff `git log <last_synced_sha>..HEAD`, merged PRs, and changes to `AGENTS.md`, `.agents/skills/**`, and `.github/workflows/**`.
@@ -182,5 +200,6 @@ Run the `agentic-sdlc` skill in **`evolve`** mode periodically on your active pr
 | `1.0.0` | 2026-12-08 | `28af631` | Initial distillation from `AnishGG/stays` (120+ issues/PRs): 2-lane autopilot, 5-layer verification, `/merge`, telemetry/QA/evals, Cloudflare Workers+D1+Vite module. |
 | `1.1.0` | 2026-12-12 | `28af631` *(+ Chat)* | Folded Method 1 chat lessons: 2-line skill-driven prompts, scout bias, multi-phase single-issue plans, label split, zero-dep `<canvas>` diffs (`0.00%` noise), `fetch-depth: 0`, `tsx` `__name` trap, constrained JSON + AI Gateway safety, CPU-vs-DB-quota decoupling. |
 | `1.2.0` | 2026-12-12 | `2542778` | Redesigned Playbook with 90-second top summary + collapsible long reads. Mined 26 new commits (`28af631..2542778`): member-only QA screenshots + View-as-Member, banning cross-request I/O promise sharing in Workers, Turso `libSQL` adapter + dual-migration parity + `/dump` R2 backups, market watchlist + attribution policy, first-occurrence upstream AI `4xx` triage, and `$0` multi-provider LLM failover. |
+| `1.3.0` | 2026-12-31 | `24aa7d3` | Added optional **`$0` Studio Promo Video Module** (`PROMO_VIDEO_MODULE.md` + `templates/promo-video/` + `templates/github/workflows/promo-video.yml`) distilled from `AnishGG/shopify-safe-price-editor` PR `#111`: Kyutai Pocket TTS `v4.0.2` (MIT, unlimited), pronunciation hints, non-jumpy audio/visual opening + `math.ceil` frame alignment, warm-paper zero-draft-chrome stage, mandatory multimodal MP4/WAV `view_file` audit, and permanent `ci-screenshots/promo-latest/` GitHub storage. |
 
 </details>

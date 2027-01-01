@@ -1,0 +1,201 @@
+name: Studio Promo Video (1080p, $0 Pocket TTS)
+
+# Place in .github/workflows/promo-video.yml after copying templates/promo-video/* into scripts/
+on:
+  pull_request:
+    paths:
+      - "scripts/capture-promo-video.mjs"
+      - "scripts/promo-stage.mjs"
+      - "scripts/render-promo-media.py"
+      - ".github/workflows/promo-video.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/capture-promo-video.mjs"
+      - "scripts/promo-stage.mjs"
+      - "scripts/render-promo-media.py"
+      - ".github/workflows/promo-video.yml"
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: "Kyutai Pocket TTS voice preset"
+        type: choice
+        default: "alba"
+        options: ["alba", "jean", "marius", "george", "paul", "jane"]
+      burn_captions:
+        description: "Burn subtitles into video frames (default: off, ships clean .srt)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: promo-video-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-promo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POCKET_TTS_TAG: "v4.0.2"
+      # Note: Kyutai's v4.0.2 release ships the Linux x86_64 archive under this exact asset name
+      POCKET_TTS_ARCHIVE: "pocket-tts-4.0.1-x86_64-unknown-linux-gnu.tar.gz"
+      POCKET_TTS_SHA256: "f89e1d3c85d5290796eb732407f3ef563243504f01473caf2c8640e5402ba79f"
+      PROMO_VOICE: ${{ inputs.voice || 'alba' }}
+      PROMO_BURN_CAPTIONS: ${{ inputs.burn_captions && '1' || '0' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Cache Kyutai Pocket TTS binary & model weights
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/pocket-tts
+            ~/.cache/huggingface
+          key: pocket-tts-${{ env.POCKET_TTS_TAG }}-${{ env.POCKET_TTS_SHA256 }}
+
+      - name: Install & SHA256-verify Kyutai Pocket TTS standalone binary
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.local/pocket-tts"
+          mkdir -p "$BIN_DIR"
+          if [ ! -x "$BIN_DIR/pocket-tts" ]; then
+            URL="https://github.com/kyutai-labs/pocket-tts/releases/download/${POCKET_TTS_TAG}/${POCKET_TTS_ARCHIVE}"
+            TMP_TAR="/tmp/${POCKET_TTS_ARCHIVE}"
+            curl -fsSL "$URL" -o "$TMP_TAR"
+            echo "${POCKET_TTS_SHA256}  ${TMP_TAR}" | sha256sum -c -
+            tar -xzf "$TMP_TAR" -C "$BIN_DIR" --strip-components=1
+            chmod +x "$BIN_DIR/pocket-tts"
+            rm -f "$TMP_TAR"
+          fi
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/pocket-tts" --version || true
+
+      - name: Install Node, Playwright Chromium & Python media dependencies
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          python3 -m pip install --upgrade pip
+          python3 -m pip install av numpy pillow
+
+      - name: Render 1080p Studio Promo Video + Voiceover + SRT + Storyboard
+        run: |
+          set -euo pipefail
+          node scripts/capture-promo-video.mjs --out-dir dist/promo
+
+      - name: Upload promo artifacts for mandatory multimodal MP4/WAV review
+        uses: actions/upload-artifact@v4
+        with:
+          name: promo-video-1080p
+          retention-days: 30
+          path: |
+            dist/promo/promo-1080p.mp4
+            dist/promo/voiceover.wav
+            dist/promo/captions.srt
+            dist/promo/storyboard.png
+            dist/promo/preview.gif
+            dist/promo/timing.json
+
+      - name: Publish to orphan ci-screenshots branch (PR preview or permanent promo-latest)
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BRANCH="ci-screenshots"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            TARGET_DIR="pr-${{ github.event.pull_request.number }}"
+          else
+            TARGET_DIR="promo-latest"
+          fi
+
+          WORK="/tmp/ci-screenshots-work"
+          rm -rf "$WORK"
+          git clone --depth 1 --branch "$BRANCH" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$WORK" 2>/dev/null || {
+            mkdir -p "$WORK"
+            git -C "$WORK" init -b "$BRANCH"
+            git -C "$WORK" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          }
+
+          git -C "$WORK" config user.name "github-actions[bot]"
+          git -C "$WORK" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          mkdir -p "$WORK/$TARGET_DIR"
+          cp dist/promo/promo-1080p.mp4 \
+             dist/promo/captions.srt \
+             dist/promo/storyboard.png \
+             dist/promo/preview.gif \
+             dist/promo/timing.json \
+             "$WORK/$TARGET_DIR/"
+
+          git -C "$WORK" add "$TARGET_DIR"
+          if ! git -C "$WORK" diff --cached --quiet; then
+            git -C "$WORK" commit -m "chore(promo): publish ${TARGET_DIR} (${GITHUB_SHA:0:7})"
+            for attempt in 1 2 3; do
+              if git -C "$WORK" push origin "$BRANCH"; then
+                break
+              fi
+              git -C "$WORK" fetch origin "$BRANCH"
+              git -C "$WORK" rebase "origin/$BRANCH"
+            done
+          fi
+
+          SHA=$(git -C "$WORK" rev-parse HEAD)
+          echo "target_dir=$TARGET_DIR" >> "$GITHUB_OUTPUT"
+          echo "publish_sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Post inline promo preview comment on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TARGET_DIR: ${{ steps.publish.outputs.target_dir }}
+          PUBLISH_SHA: ${{ steps.publish.outputs.publish_sha }}
+        run: |
+          set -euo pipefail
+          BASE_RAW="https://raw.githubusercontent.com/${{ github.repository }}/${PUBLISH_SHA}/${TARGET_DIR}"
+          BODY=$(cat <<EOF
+          <!-- promo-video-preview -->
+          ### 🎬 Studio Promo Video Preview (\`1080p\` · Pocket TTS \`${PROMO_VOICE}\`)
+
+          ![Animated Preview](${BASE_RAW}/preview.gif)
+
+          - **Full 1080p MP4:** [\`promo-1080p.mp4\`](${BASE_RAW}/promo-1080p.mp4)
+          - **Captions:** [\`captions.srt\`](${BASE_RAW}/captions.srt)
+          - **Multimodal Audit:** Run \`gh run download ${{ github.run_id }} -D /tmp/promo-audit\` and inspect both \`voiceover.wav\` and \`promo-1080p.mp4\` before merging.
+
+          <details>
+          <summary><strong>Storyboard Contact Sheet (2×3)</strong></summary>
+
+          ![Storyboard](${BASE_RAW}/storyboard.png)
+          </details>
+          EOF
+          )
+
+          EXISTING_ID=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --jq '.[] | select(.body | contains("<!-- promo-video-preview -->")) | .id' | head -n 1 || true)
+
+          if [ -n "$EXISTING_ID" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING_ID}" -f body="$BODY" >/dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "$BODY"
+          fi

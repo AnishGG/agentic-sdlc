@@ -1,20 +1,21 @@
 ---
 name: agentic-sdlc
-description: "Living, rolling Agentic SDLC toolkit distilled from AnishGG/stays. Supports two modes: (1) bootstrap — scaffolds a complete AI-native SDLC (AGENTS.md, GitHub labels, issue-autopilot, daily-autopilot, adversarial pr-reviewer, multimodal ui-qa, /merge workflow, error telemetry triage, optional Cloudflare Workers+D1+Vite module) on any new or existing repo; (2) evolve — mines new commits, PRs, issues, and workflow/skill changes from an active project since the last synced commit to continuously upgrade the rolling SDLC playbook and skill."
+description: "Living, rolling Agentic SDLC toolkit distilled from AnishGG/stays and AnishGG/shopify-safe-price-editor. Supports two modes: (1) bootstrap — scaffolds a complete AI-native SDLC (AGENTS.md, GitHub labels, issue-autopilot, daily-autopilot, adversarial pr-reviewer, multimodal ui-qa, /merge workflow, error telemetry triage, optional Cloudflare Workers+D1+Vite module, and optional $0 1080p Studio Promo Video pipeline) on any new or existing repo; (2) evolve — mines new commits, PRs, issues, and workflow/skill changes from an active project since the last synced commit to continuously upgrade the rolling SDLC playbook and skill."
 ---
 # Agentic SDLC — Rolling Bootstrap & Evolution Engine (`agentic-sdlc`)
 
 > **Rolling SDLC State**
-> - **SDLC Version:** `1.2.0`
-> - **Canonical Origin Repo:** `AnishGG/stays`
-> - **Last Synced Commit:** `254277878d8dd471b7f6eb5f6a2fbaab0318be71` (`2542778`, 2026-12-12)
+> - **SDLC Version:** `1.3.0`
+> - **Canonical Origin Repos:** `AnishGG/stays` (`2542778`, 2026-12-12) + `AnishGG/shopify-safe-price-editor` (`24aa7d3`, 2026-12-31)
+> - **Last Synced Commit:** `24aa7d31c90ca2e7564187bb6b6781d46dc77666` (`24aa7d3`, 2026-12-31)
 > - **Bundled References (fetch via `get_skill_resources` as needed):**
 >   - `references/PLAYBOOK.md` — Full human-readable SDLC architecture, 6 pillars, verification stack, war stories, and changelog.
 >   - `references/TEMPLATES.md` — Parameterized templates for `AGENTS.md`, GitHub labels, `pr-merge-command.yml`, `.github/skills-upstream.json`, and the 4 core project skills (`issue-autopilot`, `daily-autopilot`, `pr-reviewer`, `ui-qa`).
 >   - `references/CLOUDFLARE_MODULE.md` — Optional stack module for Cloudflare Workers + D1 + R2 + Access + React/Vite (free-tier budgets, per-PR Preview URLs, deterministic visual diffs, offsite backups, multi-user quotas).
+>   - `references/PROMO_VIDEO_MODULE.md` — Optional module for automated **`$0` `1080p` studio promo videos** (Kyutai Pocket TTS `v4.0.2` MIT flow-LM voiceover, softly ducked Rhodes groove, warm-paper editorial Playwright stage, audio/visual smoothness guardrails, mandatory multimodal audio+video QA, and permanent `ci-screenshots/promo-latest/` publishing).
 
 Determine which mode the user wants from their prompt (ask briefly if ambiguous):
-- **Mode 1: `bootstrap`** — Set up this Agentic SDLC on a new or existing project.
+- **Mode 1: `bootstrap`** — Set up this Agentic SDLC (or its Promo Video Module) on a new or existing project.
 - **Mode 2: `evolve`** — Mine recent learnings from `AnishGG/stays` (or another active repo) since `Last Synced Commit` and roll them into this skill & playbook.
 
 ---
@@ -26,13 +27,13 @@ Determine which mode the user wants from their prompt (ask briefly if ambiguous)
 2. Ask the user **3 concise tailoring questions** (only for details not already obvious from the repo):
    - **Project prefix & GitHub owner/repo** (e.g., `acme`, `AnishGG/my-app`) and owner GitHub username (for `/merge` gating).
    - **Core quality invariants & UI minimalism rules** (e.g., latency/cost/data-accuracy KPIs, which primary browse/core surface has a minimalism budget, whether the project has a web UI or is API/CLI-only).
-   - **Stack & Staging target** — Stack-agnostic core only, or include the **Cloudflare Workers + D1 + React/Vite** module (`references/CLOUDFLARE_MODULE.md`), or adapt to Vercel / Fly / Docker / etc.?
+   - **Optional modules & staging target** — Stack-agnostic core only, **Cloudflare Workers + D1 + React/Vite** (`references/CLOUDFLARE_MODULE.md`), and/or **Automated `$0` Studio Promo Video Pipeline** (`references/PROMO_VIDEO_MODULE.md`)?
 
 ### Step 2 — Fetch Bundled Templates
-Call `get_skill_resources` with `name: "agentic-sdlc"` and `filenames: ["references/TEMPLATES.md"]` (plus `"references/CLOUDFLARE_MODULE.md"` if using Cloudflare Workers/D1/Vite).
+Call `get_skill_resources` with `name: "agentic-sdlc"` and `filenames: ["references/TEMPLATES.md"]` (plus `"references/CLOUDFLARE_MODULE.md"` if using Cloudflare Workers/D1/Vite and/or `"references/PROMO_VIDEO_MODULE.md"` if scaffolding promo videos).
 
 ### Step 3 — Scaffold the SDLC (Tailored, Zero Bloat)
-Create/update only the components that fit the target project (skip UI QA if CLI/API-only; skip AI evals if no LLM features):
+Create/update only the components that fit the target project (skip UI QA if CLI/API-only; skip AI evals if no LLM features; skip promo video unless requested):
 1. **`AGENTS.md`** — Project working agreements:
    - Default single-issue branch policy (`agent/issue-<N>`, atomic commit, Verifier↔Implementer loop, never push/self-merge to `main`).
    - Stack-specific performance/cost/safety guardrails.
@@ -53,8 +54,9 @@ Create/update only the components that fit the target project (skip UI QA if CLI
    - `error-triage.yml` *(deployed services)* (daily runtime telemetry check → deduplicated fingerprinted `bug,ready,p1/p2` issue)
    - `ai-search-eval.yml` *(LLM/AI features)* (0-cost PR fixture dry-run + weekly live drift eval)
    - `backup-db.yml` *(stateful DBs)* (nightly offsite backup + lifecycle expiry)
+   - `promo-video.yml` *(optional — Promo Video Module)* (`$0` Kyutai Pocket TTS `v4.0.2` + Playwright `1080p` render → PR preview comments on `ci-screenshots/pr-<N>/` + permanent `ci-screenshots/promo-latest/` publish on `main`)
 5. **Upstream Skill Sync Manifest:** `.github/skills-upstream.json` (pinned open-source review skills with diff-review policy — never blind auto-overwrite).
-6. **Project SDLC Tracker:** `docs/SDLC.md` recording `SDLC Version: 1.0.0`, enabled modules, and quick-start instructions for scheduled daily automation.
+6. **Project SDLC Tracker:** `docs/SDLC.md` recording `SDLC Version: 1.3.0`, enabled modules, and quick-start instructions for scheduled daily automation.
 
 ### Step 4 — Verify & Present Summary
 - Validate generated YAML/JSON syntax and run existing build/tests if present.
